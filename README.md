@@ -1,16 +1,22 @@
 # LGAD-3D: Camera-Only 3D Scene Reconstruction with Synthesised LiDAR Sweeps
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Camera input, rendered novel view, measured LiDAR and synthesised LiDAR, all from the same viewpoint" width="100%">
+  <img src="docs/demo.gif" alt="Clear weather, Singapore: camera input, rendered view, measured LiDAR and synthesised LiDAR" width="100%">
+  <br><sub><b>Clear weather, Singapore</b></sub>
+</p>
+
+<p align="center">
+  <img src="docs/demo_rain.gif" alt="Rain, Boston: camera input, rendered view, measured LiDAR and synthesised LiDAR" width="100%">
+  <br><sub><b>Rain, Boston</b></sub>
 </p>
 
 <p align="center">
   <sub>
-  Top row: the real front-camera image and the same view rendered from the
-  predicted Gaussian scene. Bottom row: the measured LiDAR sweep and the sweep
-  synthesised by the model, both projected into that camera.
-  <b>No LiDAR is used at inference</b> &mdash; the bottom-right panel comes from the
-  six camera images alone.
+  In each clip &mdash; top row: the real front-camera image and the same view
+  rendered from the predicted Gaussian scene. Bottom row: the measured LiDAR
+  sweep and the sweep synthesised by the model, both projected into that
+  camera. <b>No LiDAR is used at inference</b>; the bottom-right panel comes
+  from the six camera images alone.
   </sub>
 </p>
 
