@@ -1,0 +1,63 @@
+# Stage 3: fixes the two problems stage 2 exposed, and matches the published
+# evaluation protocol.
+#
+# 1. Sky.  Stage 2's sky term moved sky depth from 9.8 m to 63.9 m as intended,
+#    but sky PSNR fell 19.90 -> 15.96 while non-sky stayed flat (24.08 -> 23.67):
+#    far Gaussians ended at median opacity 0.000, 64% below the cull threshold.
+#    The sky term and the LiDAR beam-occupancy term were fighting over one
+#    quantity -- upper beams genuinely return nothing in sky, so the occupancy
+#    term drove the same opacity the sky term needed.  Gaussians now carry a
+#    separate `lidar_alpha`, so sky can be opaque to the camera and transparent
+#    to the beam renderer, which is what the physics says.
+#
+# 2. Protocol.  UniSplat's reported bin counts (135,941 train / 30,080 val over
+#    700/150 twenty-second scenes) divide out to ~10 Hz, i.e. camera-sweep rate.
+#    Their novel views sit ~0.12 m from the input; our keyframe bins sat ~1.15 m
+#    away, a materially harder task.  Training and evaluation now use sweep-rate
+#    targets so the comparison is valid; the keyframe setting is still reported.
+#
+# Teacher and student phases are reused from stage 2 -- neither touches the
+# Gaussian decoder or the render targets.
+_base_: lgad_base.yaml
+out_dir: exp/lgad_stage3
+render_topk: 512
+workers: 12
+ckpt_every: 2000
+log_every: 50
+resume: exp/lgad_stage2/phase_student.pth
+
+data:
+  index: cache/index_full_sw.pkl
+  target_mode: sweep
+  sweep_offset: 1
+
+model:
+  backbone: vit_base_patch14_dinov2.lvd142m
+  heads: 12
+  point_stride: 2
+  scale_min_mult: 0.25
+  min_opacity: 0.02
+  grad_checkpoint: true
+
+phases:
+  - name: full
+    steps: 24000
+    lr: 1.0e-4
+    backbone_lr_mult: 0.05
+    warmup: 500
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.25
+      guide: 0.25
+      render: 1.0
+      coverage: 0.15
+      reg: 0.01
+      consist: 0.05
+      lidar: 0.5
+      sky: 0.1
+      sky_far: 70.0
+      lidar_intensity: 0.2

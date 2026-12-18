@@ -1,0 +1,46 @@
+# Final model — the configuration experiment A identified.
+#
+# A isolated the 2.8 dB cost of the LiDAR objective to a single term:
+#
+#   all off            21.89 PSNR   hit recall 0.499   Chamfer 1.02
+#   range only         22.07        0.401              1.02
+#   intensity only     21.99        0.500              1.01
+#   range + intensity  22.07        0.498              1.01   <-- best of both
+#   occupancy only     20.30        0.938              1.35
+#   all on             19.11        0.726              1.42
+#
+# The **occupancy** term alone causes the damage, and the reason is structural:
+# it supervises accumulated alpha, which is the same quantity the rasteriser
+# composites, whereas the range and intensity terms supervise outputs the
+# renderer does not consume. Dropping occupancy recovers ~3 dB *and* improves
+# Chamfer (1.01 vs 1.42); the only thing lost is raw hit recall (0.50 vs 0.73),
+# which F15 already showed is an operating point rather than a quality measure.
+_base_: lgad_stage5.yaml
+out_dir: exp/lgad_final
+resume: exp/lgad_stage5/phase_student.pth
+render_topk: 512
+ckpt_every: 2000
+
+phases:
+  - name: full
+    steps: 24000
+    lr: 1.0e-4
+    backbone_lr_mult: 0.05
+    warmup: 500
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.25
+      guide: 0.25
+      render: 1.0
+      coverage: 0.15
+      reg: 0.01
+      consist: 0.05
+      sky: 0.0
+      lidar_range: 0.5
+      lidar_intensity: 0.2
+      lidar_occupancy: 0.0     # the term A identified as responsible
+      transparency: 0.0        # C measured no effect (+0.04 dB, within noise)

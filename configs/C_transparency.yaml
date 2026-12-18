@@ -1,0 +1,44 @@
+# Experiment C — explicit surface-opacity constraint.
+#
+# T11 measured median primitive opacity at 0.19 against 0.80, with accumulated
+# alpha essentially unchanged: the same colour assembled from many
+# semi-transparent layers instead of one opaque surface. "Fix False
+# Transparency by Noise Guided Splatting" (NeurIPS 2025) names this and
+# attributes it to 3DGS optimising alpha-composited colour with no explicit
+# constraint on surface opacity -- and notes it is hard to see in static-image
+# evaluation, which is why our loss curves looked healthy throughout.
+#
+# The constraint here is the ray-concentration (distortion) term of
+# Mip-NeRF 360 / 2DGS: zero when one primitive absorbs the ray, growing with
+# the spread. Verified monotonic on a synthetic stack (0.0 / 0.0035 / 0.0079
+# for 1 / 8 / 24 layers at matched alpha).
+_base_: lgad_stage5.yaml
+out_dir: exp/C_transparency
+resume: exp/lgad_stage5/phase_student.pth
+render_topk: 512
+
+phases:
+  - name: full
+    steps: 12000
+    lr: 1.0e-4
+    backbone_lr_mult: 0.05
+    warmup: 400
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.25
+      guide: 0.25
+      render: 1.0
+      coverage: 0.15
+      reg: 0.01
+      consist: 0.05
+      sky: 0.0
+      transparency: 0.05
+      # LiDAR terms off: T5 shows the group costs 2.8 dB, and experiment A is
+      # still deciding which member. Isolating C from that confound.
+      lidar_range: 0.0
+      lidar_occupancy: 0.0
+      lidar_intensity: 0.0

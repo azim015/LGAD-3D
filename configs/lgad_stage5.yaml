@@ -1,0 +1,84 @@
+# Stage 5: stage 1's recipe, with 4.6x the data.  One variable changed.
+#
+# Corrected evaluation (400 bins spread over all 135 val scenes, not the first
+# 400 bins = ~8 scenes) puts the stages at:
+#
+#   stage 1  ViT-S, 170 sc            PSNR 21.78  AbsRel 0.293
+#   stage 2  ViT-B, 765 sc, keyframe  PSNR 19.68  AbsRel 0.196
+#   stage 3  ViT-B, 765 sc, sweep     PSNR 19.68  AbsRel 0.200
+#   stage 4  ViT-B, 765 sc, no sky    PSNR 19.73  AbsRel 0.203
+#
+# Stage 2 vs 3 is identical, so the training target rate is not responsible.
+# Stage 4 recovers 0.05 dB, so the sky term is not responsible either.  What is
+# left between stage 1 and the rest is the backbone: ViT-B gains a lot of depth
+# accuracy (0.293 -> 0.196) and loses it all again in rendering.  A plausible
+# mechanism is that the appearance path was never widened to match -- the
+# appearance DPT head still bottlenecks 768-d tokens through 96 channels, where
+# for ViT-S it saw 384.
+#
+# So: go back to the configuration that renders best and give it the data.
+_base_: lgad_base.yaml
+out_dir: exp/lgad_stage5
+render_topk: 512
+workers: 12
+ckpt_every: 2000
+log_every: 50
+
+data:
+  index: cache/index_full_sw.pkl
+  target_mode: keyframe          # as stage 1; stages 2 vs 3 showed this is neutral
+
+model:
+  backbone: vit_small_patch14_dinov2.lvd142m
+  heads: 6
+  point_stride: 2
+  scale_min_mult: 0.25
+  min_opacity: 0.02
+  grad_checkpoint: true
+
+phases:
+  - name: teacher
+    steps: 8000
+    lr: 2.0e-4
+    backbone_lr_mult: 0.1
+    warmup: 500
+    lidar_dropout: 0.3
+    loss_weights: {}
+
+  - name: student
+    steps: 12000
+    lr: 2.0e-4
+    backbone_lr_mult: 0.1
+    warmup: 500
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.0
+      conf: 0.1
+      align: 0.5
+      guide: 0.5
+      render: 0.0
+      coverage: 0.0
+      reg: 0.0
+      consist: 0.05
+      sky: 0.0
+
+  - name: full
+    steps: 24000
+    lr: 1.0e-4
+    backbone_lr_mult: 0.05
+    warmup: 500
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.25
+      guide: 0.25
+      render: 1.0
+      coverage: 0.15
+      reg: 0.01
+      consist: 0.05
+      lidar: 0.5
+      lidar_intensity: 0.2
+      sky: 0.0

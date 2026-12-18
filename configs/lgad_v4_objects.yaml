@@ -1,0 +1,50 @@
+# V4 -- object-aware depth refinement.
+#
+# A dense head predicts objectness and a per-pixel instance embedding from the
+# images alone. A bilateral module then pulls each pixel's depth toward the
+# depth of the neighbours it is grouped with, gated by objectness. 3D boxes
+# supervise the head during training and bound the depth of pixels that fall
+# on an object; they are never an input, so inference stays camera-only.
+#
+# The box-interval loss is truncated: a projected 3D box contains background,
+# and only ~63% of measured returns inside one fall within its depth interval,
+# so a plain hinge would drag background forward onto the object.
+_base_: lgad_final.yaml
+out_dir: exp/lgad_v4_objects
+resume: exp/lgad_final/last.pth
+render_topk: 512
+ckpt_every: 2000
+
+data:
+  boxes_path: cache/boxes.pkl
+
+model:
+  use_objects: true
+  obj_emb: 8
+
+phases:
+  - name: full
+    steps: 10000
+    lr: 7.0e-5
+    backbone_lr_mult: 0.05
+    warmup: 300
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.25
+      guide: 0.25
+      render: 1.0
+      coverage: 0.15
+      reg: 0.01
+      consist: 0.05
+      sky: 0.0
+      lidar_range: 0.5
+      lidar_intensity: 0.2
+      lidar_occupancy: 0.0
+      transparency: 0.0
+      objectness: 0.1
+      obj_embed: 0.05
+      obj_depth: 0.3

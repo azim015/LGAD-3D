@@ -1,0 +1,25 @@
+# Short matched runs probing the LiDAR terms, resumed from stage 5's student.
+_base_: lgad_stage5.yaml
+out_dir: exp/abl_lidar_on
+resume: exp/lgad_stage5/phase_student.pth
+phases:
+  - name: full
+    steps: 4000
+    lr: 1.0e-4
+    backbone_lr_mult: 0.05
+    warmup: 300
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.25
+      guide: 0.25
+      render: 1.0
+      coverage: 0.15
+      reg: 0.01
+      consist: 0.05
+      lidar: 0.5
+      lidar_intensity: 0.2
+      sky: 0.0

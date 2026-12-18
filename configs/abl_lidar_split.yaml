@@ -1,0 +1,39 @@
+# Experiment A — which member of the LiDAR objective costs the 2.8 dB?
+#
+# T5 established that the LiDAR group (range + occupancy + intensity, weight
+# 0.5/0.2) costs 2.8 dB of rendering quality against having it off, but not
+# which term is responsible. The opacity statistics in T11 argue against the
+# most obvious explanation (median primitive opacity is essentially unchanged
+# between the two runs), so this is settled by ablation rather than reasoning.
+#
+# Four matched 4000-step runs from the same stage-5 student, identical except
+# for which LiDAR term is active. `abl_lidar_off` and `abl_lidar_on` from the
+# earlier sweep are the two endpoints and are not re-run.
+_base_: lgad_stage5.yaml
+out_dir: exp/A_lidar_split
+resume: exp/lgad_stage5/phase_student.pth
+render_topk: 512
+
+phases:
+  - name: full
+    steps: 4000
+    lr: 1.0e-4
+    backbone_lr_mult: 0.05
+    warmup: 300
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.25
+      guide: 0.25
+      render: 1.0
+      coverage: 0.15
+      reg: 0.01
+      consist: 0.05
+      sky: 0.0
+      # overridden per variant
+      lidar_range: 0.0
+      lidar_occupancy: 0.0
+      lidar_intensity: 0.0

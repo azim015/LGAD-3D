@@ -1,0 +1,43 @@
+# Ours minus the distillation: identical architecture, including the
+# geometric attention and shared value streams, but no teacher branch,
+# so L_A and L_D are absent.  Isolates the LiDAR distillation itself.
+_base_: ../lgad_base.yaml
+out_dir: exp/abl_no_distill
+
+model:
+  use_teacher: false
+
+phases:
+  - name: student
+    steps: 2000
+    lr: 2.0e-4
+    backbone_lr_mult: 0.1
+    warmup: 300
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.0
+      conf: 0.1
+      align: 0.0
+      guide: 0.0
+      render: 0.0
+      coverage: 0.0
+      reg: 0.0
+      consist: 0.05
+  - name: full
+    steps: 3000
+    lr: 1.0e-4
+    backbone_lr_mult: 0.05
+    warmup: 300
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.0
+      guide: 0.0
+      render: 1.0
+      coverage: 0.05
+      reg: 0.01
+      consist: 0.05
+      lidar: 0.5

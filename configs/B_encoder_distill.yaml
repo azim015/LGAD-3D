@@ -1,0 +1,47 @@
+# Experiment B — relocate the distillation to the encoder (after Fin3R).
+#
+# T9: `L_A` provably transfers the teacher's attention (KL 5.25 -> 1.64) while
+# student depth is unchanged (0.320 vs 0.322). The signal is absorbed before it
+# reaches the dense head. Fin3R (NeurIPS 2025) reports the same division of
+# labour from the other side -- the decoder handles view matching, the encoder
+# carries geometry -- and fine-tunes the encoder alone, distilling geometric
+# detail into it from a strong teacher.
+#
+# Here the target is the teacher's tokens *after* LiDAR fusion but before any
+# attention: the earliest point at which they are LiDAR-informed. The attention
+# KL is kept at a reduced weight rather than removed, so this tests relocation
+# rather than replacement.
+_base_: lgad_stage5.yaml
+out_dir: exp/B_encoder_distill
+resume: exp/lgad_stage5/phase_student.pth
+render_topk: 512
+
+model:
+  encoder_distill: true
+
+phases:
+  - name: full
+    steps: 12000
+    lr: 1.0e-4
+    backbone_lr_mult: 0.05
+    warmup: 400
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.10
+      guide: 0.25
+      render: 1.0
+      coverage: 0.15
+      reg: 0.01
+      consist: 0.05
+      sky: 0.0
+      transparency: 0.0
+      encoder_distill: 0.5
+      # LiDAR terms off: T5 shows the group costs 2.8 dB, and experiment A is
+      # still deciding which member. Isolating C from that confound.
+      lidar_range: 0.0
+      lidar_occupancy: 0.0
+      lidar_intensity: 0.0

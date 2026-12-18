@@ -1,0 +1,47 @@
+_base_: lgad_base.yaml
+out_dir: exp/lgad_v2
+render_topk: 384
+# Reuse run 1's multimodal teacher: it is trained on measured LiDAR depth and
+# does not depend on the Gaussian density or on the student-side depth loss.
+resume: exp/lgad_main/phase_teacher.pth
+
+model:
+  point_stride: 1        # pixel-aligned Gaussians, as in UniSplat / Omni-Scene
+  scale_min_mult: 0.25   # finer sampling must be allowed to be sharper
+  min_opacity: 0.02
+
+phases:
+  - name: student
+    steps: 8000
+    lr: 2.0e-4
+    backbone_lr_mult: 0.1
+    warmup: 400
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.0
+      conf: 0.1
+      align: 0.5
+      guide: 0.5
+      render: 0.0
+      coverage: 0.0
+      reg: 0.0
+      consist: 0.05
+
+  - name: full
+    steps: 14000
+    lr: 1.0e-4
+    backbone_lr_mult: 0.05
+    warmup: 400
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.25
+      guide: 0.25
+      render: 1.0
+      coverage: 0.05
+      reg: 0.01
+      consist: 0.05
+      lidar: 0.5

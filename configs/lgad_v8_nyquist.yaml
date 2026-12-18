@@ -1,0 +1,52 @@
+# V8 -- Nyquist low-pass on the primitives, after SurfelSplat (NeurIPS 2025).
+#
+# SurfelSplat: "conventional feed-forward structures struggle to recover
+# accurate geometric attributes ... because the spatial frequency of
+# pixel-aligned primitives exceeds Nyquist sampling rates", and fixes it with
+# "spatial sampling rate-guided low-pass filters" on the primitives.
+#
+# Our scales are already predicted as a multiple of the metric pixel footprint,
+# but scale_min_mult = 0.25 permits a Gaussian four times narrower than the
+# sampling interval. Such a primitive cannot be estimated from the data; it
+# aliases. We dilate in quadrature to sigma >= half the sampling interval.
+#
+# This is the correction to V7. V7 applied the frequency argument to the
+# SUPERVISION, which withheld gradient and cost 0.16 dB of PSNR and 0.014
+# LPIPS. SurfelSplat applies it to the PRIMITIVE, which the model can still
+# negotiate with by predicting a smaller multiplier.
+_base_: lgad_v6_nocrutch.yaml
+out_dir: exp/lgad_v8_nyquist
+resume: exp/lgad_v6_nocrutch/last.pth
+render_topk: 512
+ckpt_every: 2000
+
+model:
+  nyquist_mult: 0.5
+
+phases:
+  - name: full
+    steps: 5000
+    lr: 7.0e-5
+    backbone_lr_mult: 0.05
+    warmup: 300
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.25
+      guide: 0.25
+      render: 1.0
+      coverage: 0.15
+      reg: 0.01
+      consist: 0.05
+      sky: 0.0
+      lidar_range: 0.5
+      lidar_intensity: 0.2
+      lidar_occupancy: 0.0
+      transparency: 0.0
+      objectness: 0.1
+      obj_embed: 0.05
+      obj_depth: 0.3
+      freq_match: 0.0    # V7's supervision-side filter, off

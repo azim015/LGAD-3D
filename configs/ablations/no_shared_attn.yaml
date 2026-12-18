@@ -1,0 +1,7 @@
+# Ours minus the MoAI-style shared value streams of Eq. 8: the
+# appearance stream gets its own attention map.
+_base_: ../lgad_base.yaml
+out_dir: exp/abl_no_shared_attn
+
+model:
+  share_value_attention: false

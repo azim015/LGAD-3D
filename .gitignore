@@ -1,0 +1,31 @@
+# virtualenvs and build artefacts
+.venv/
+.venv-waymo/
+cudatk/
+__pycache__/
+*.pyc
+
+# experiment outputs: checkpoints, logs, evaluations
+exp/
+results/
+
+# rendered frames and encoded video (the README GIF is committed separately)
+exports/
+
+# dataset, caches and anything heavy
+cache/
+datasets/
+*.pkl
+*.pth
+*.ckpt
+*.npz
+*.tgz
+
+# per-run diagnostics
+docs/*.json
+
+# write-ups that report measurements; the repo carries method, not results
+docs/results.md
+docs/results_and_discussion.md
+docs/report.md
+docs/related_work_scan.md

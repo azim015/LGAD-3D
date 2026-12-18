@@ -1,0 +1,81 @@
+# Stage 4: the sky term is removed.
+#
+# Stages 2 and 3 both lost ~3.6 dB of reconstruction against stage 1, and the
+# loss is entirely in the sky (non-sky 23.8 vs 24.1, sky 15.5 vs 19.9).
+# Measured on the stage-3 model: accumulated alpha inside the sky mask is 0.237,
+# i.e. three quarters of every sky pixel comes from the coarse 32x128
+# environment map rather than from Gaussians.
+#
+# Two candidate causes were tested and ruled out:
+#   * conflict with the LiDAR beam-occupancy term -- stage 3 gave Gaussians a
+#     separate `lidar_alpha` so sky could be camera-opaque and LiDAR-transparent;
+#     the model left it at 1.000 and still zeroed the RGB opacity.
+#   * the depth placement itself -- forcing sky back to 12 m at inference moves
+#     sky PSNR by 0.01 dB.
+#
+# What is left is the sky depth term itself: once sky sits at ~64 m the renderer
+# can satisfy the image loss either with opaque sky Gaussians or with the
+# background map, and it settles into the latter, which is much blurrier.  This
+# run removes the term and keeps every other stage-3 change (full data,
+# sweep-rate targets, ViT-B, the 16-channel attribute fix, real intensity).
+# The student phase is retrained too, because stage 2's student was itself
+# trained with the sky term.
+_base_: lgad_base.yaml
+out_dir: exp/lgad_stage4
+render_topk: 512
+workers: 12
+ckpt_every: 2000
+log_every: 50
+resume: exp/lgad_stage2/phase_teacher.pth
+
+data:
+  index: cache/index_full_sw.pkl
+  target_mode: sweep
+  sweep_offset: 1
+
+model:
+  backbone: vit_base_patch14_dinov2.lvd142m
+  heads: 12
+  point_stride: 2
+  scale_min_mult: 0.25
+  min_opacity: 0.02
+  grad_checkpoint: true
+
+phases:
+  - name: student
+    steps: 12000
+    lr: 2.0e-4
+    backbone_lr_mult: 0.1
+    warmup: 500
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.0
+      conf: 0.1
+      align: 0.5
+      guide: 0.5
+      render: 0.0
+      coverage: 0.0
+      reg: 0.0
+      consist: 0.05
+      sky: 0.0
+
+  - name: full
+    steps: 24000
+    lr: 1.0e-4
+    backbone_lr_mult: 0.05
+    warmup: 500
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.25
+      guide: 0.25
+      render: 1.0
+      coverage: 0.15
+      reg: 0.01
+      consist: 0.05
+      lidar: 0.5
+      lidar_intensity: 0.2
+      sky: 0.0

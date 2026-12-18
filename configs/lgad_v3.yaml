@@ -1,0 +1,40 @@
+# Headline run.
+#
+# Combines the two things that measurably worked:
+#   * the log-depth supervision term (run 2's student: abs_rel 0.229 vs 0.349)
+#   * Gaussian density the per-tile topk budget can actually composite.
+#
+# Stride 1 was tried and reverted: it yields ~740k primitives, so a 16x16 tile
+# holds ~3000 of them and topk=384 truncates the front-most opaque surface away
+# (alpha 0.54). Recovering that needs topk=1536, i.e. 4x the rasteriser cost,
+# for the same alpha stride 2 reaches at topk=384. Density is bounded by the
+# compositing budget, not by how many anchors exist.
+_base_: lgad_base.yaml
+out_dir: exp/lgad_v3
+render_topk: 512
+resume: exp/student_logdepth.pth   # run 2's student, trained with the log-depth term
+
+model:
+  point_stride: 2
+  scale_min_mult: 0.25
+  min_opacity: 0.02
+
+phases:
+  - name: full
+    steps: 12000
+    lr: 1.0e-4
+    backbone_lr_mult: 0.05
+    warmup: 400
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.25
+      guide: 0.25
+      render: 1.0
+      coverage: 0.15     # raised: alpha drifted down over run 2's full phase
+      reg: 0.01
+      consist: 0.05
+      lidar: 0.5

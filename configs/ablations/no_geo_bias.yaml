@@ -1,0 +1,6 @@
+# Ours minus the geometric bias of Eq. 6 (attention is unbiased).
+_base_: ../lgad_base.yaml
+out_dir: exp/abl_no_geo_bias
+
+model:
+  use_geo_bias: false

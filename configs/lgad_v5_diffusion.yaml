@@ -1,0 +1,46 @@
+# V5 -- a diffusion model as a second, appearance-side teacher.
+#
+# The LiDAR teacher supervises geometry where returns exist (~14% of pixels)
+# and says nothing about appearance. Our weakest metric is perceptual quality.
+# Following Lyra (ICLR 2026), which distils the implicit knowledge of a
+# generative model into an explicit 3DGS decoder and drops the generative model
+# at inference, we attach a frozen sd-turbo U-Net as an appearance critic.
+#
+# It is training-only. The deployed model, its parameter count, its memory and
+# its latency are all unchanged, so the deployment-cost analysis still holds.
+_base_: lgad_v4_objects.yaml
+out_dir: exp/lgad_v5_diffusion
+resume: exp/lgad_v4_objects/last.pth
+render_topk: 512
+ckpt_every: 2000
+
+phases:
+  - name: full
+    steps: 8000
+    lr: 5.0e-5
+    backbone_lr_mult: 0.05
+    warmup: 300
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.25
+      guide: 0.25
+      render: 1.0
+      coverage: 0.15
+      reg: 0.01
+      consist: 0.05
+      sky: 0.0
+      lidar_range: 0.5
+      lidar_intensity: 0.2
+      lidar_occupancy: 0.0
+      transparency: 0.0
+      objectness: 0.1
+      obj_embed: 0.05
+      obj_depth: 0.3
+      # diffusion-feature perceptual distillation, 2 of the 5 rendered views
+      diff_feature: 0.10
+      diff_sds: 0.0
+      diff_views: 2

@@ -1,0 +1,44 @@
+# DrivingRecon-style: pixel-aligned Gaussians straight from image
+# features. No 3D scaffold, no geometric attention, no teacher.
+_base_: ../lgad_base.yaml
+out_dir: exp/abl_pixel_gaussians
+
+model:
+  use_teacher: false
+  use_voxel_branch: false
+  n_attn_layers: 0
+
+phases:
+  - name: student
+    steps: 2000
+    lr: 2.0e-4
+    backbone_lr_mult: 0.1
+    warmup: 300
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.0
+      conf: 0.1
+      align: 0.0
+      guide: 0.0
+      render: 0.0
+      coverage: 0.0
+      reg: 0.0
+      consist: 0.05
+  - name: full
+    steps: 3000
+    lr: 1.0e-4
+    backbone_lr_mult: 0.05
+    warmup: 300
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.0
+      guide: 0.0
+      render: 1.0
+      coverage: 0.05
+      reg: 0.01
+      consist: 0.05
+      lidar: 0.5

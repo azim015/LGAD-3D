@@ -1,0 +1,82 @@
+# Stage 2: the full nuScenes trainval set.
+#
+# Stage 1 trained on 170 scenes / 5,234 bins (~4% of what UniSplat uses) and the
+# ablation table showed no separation between variants, which is what you expect
+# when every row is data-limited rather than architecture-limited.  With blobs
+# 01-09 extracted the training set grows roughly 5x, which is the single change
+# most likely to move the numbers.
+#
+# Two other changes, each justified by a stage-1 measurement:
+#   * ViT-B backbone.  Depth was the bottleneck (novel view 16.78 dB against
+#     reconstruction 22.69 dB), and ViT-B costs only 39% more per step for 3.7x
+#     the student capacity -- a trade that only makes sense now there is data to
+#     feed it.
+#   * a sky supervision term.  The dominant novel-view artefact was streaked
+#     parallax in the upper image, where no LiDAR return ever constrains depth
+#     and the model settles sky at ~10 m.  An inference-time override was
+#     measured and did not fix it; this supervises it during training instead.
+_base_: lgad_base.yaml
+out_dir: exp/lgad_stage2
+render_topk: 512
+workers: 12
+ckpt_every: 2000
+log_every: 50
+
+data:
+  index: cache/index_full.pkl
+
+model:
+  backbone: vit_base_patch14_dinov2.lvd142m
+  heads: 12
+  point_stride: 2
+  scale_min_mult: 0.25
+  min_opacity: 0.02
+  grad_checkpoint: true
+
+phases:
+  - name: teacher
+    steps: 8000
+    lr: 2.0e-4
+    backbone_lr_mult: 0.1
+    warmup: 500
+    lidar_dropout: 0.3
+    loss_weights: {}
+
+  - name: student
+    steps: 12000
+    lr: 2.0e-4
+    backbone_lr_mult: 0.1
+    warmup: 500
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.0
+      conf: 0.1
+      align: 0.5
+      guide: 0.5
+      render: 0.0
+      coverage: 0.0
+      reg: 0.0
+      consist: 0.05
+      sky: 0.1
+      sky_far: 70.0
+
+  - name: full
+    steps: 30000
+    lr: 1.0e-4
+    backbone_lr_mult: 0.05
+    warmup: 500
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.25
+      guide: 0.25
+      render: 1.0
+      coverage: 0.15
+      reg: 0.01
+      consist: 0.05
+      lidar: 0.5
+      sky: 0.1
+      sky_far: 70.0

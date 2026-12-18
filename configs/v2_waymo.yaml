@@ -1,0 +1,94 @@
+# Version 2 — Waymo Open Dataset.
+#
+# Version 1 (nuScenes) is untouched: this selects the Waymo adapter with
+# `dataset: waymo`, and the beam table / ring count are taken from the dataset
+# index at run time rather than from this file, so the sensor description can
+# never drift out of sync with the data.
+#
+# Differences handled by the adapter, not by this config:
+#   * 5 cameras and no rear coverage (a 360 deg sweep is not image-supported
+#     behind the vehicle; the index records rear_gap_deg)
+#   * mixed aspect ratios between the front and side cameras
+#   * 64 beams with per-sequence inclinations
+#   * LiDAR points already in the vehicle frame
+#
+# Scaffold bounds are widened relative to nuScenes: Waymo sequences are
+# highway-heavy and the useful depth range extends further forward.
+_base_: lgad_base.yaml
+dataset: waymo
+out_dir: exp/v2_waymo
+render_topk: 512
+workers: 10
+ckpt_every: 2000
+log_every: 50
+
+data:
+  index: cache/index_waymo.pkl
+  height: 224
+  width: 406
+  patch: 14
+  max_pts_per_patch: 8
+  bin_stride: 1
+  n_target_offsets: 1
+  use_sweeps: false        # Waymo frames are 10 Hz; no separate sweep tier
+  max_depth: 80.0
+  target_mode: sweep       # neighbouring frames, matching the T2 protocol
+  sweep_offset: 1
+  val_fraction: 0.2
+
+model:
+  backbone: vit_small_patch14_dinov2.lvd142m
+  heads: 6
+  point_stride: 2
+  scale_min_mult: 0.25
+  min_opacity: 0.02
+  grad_checkpoint: true
+  bounds: [-60.0, -40.0, -5.0, 60.0, 40.0, 11.0]
+
+phases:
+  - name: teacher
+    steps: 6000
+    lr: 2.0e-4
+    backbone_lr_mult: 0.1
+    warmup: 400
+    lidar_dropout: 0.3
+    loss_weights: {}
+
+  - name: student
+    steps: 10000
+    lr: 2.0e-4
+    backbone_lr_mult: 0.1
+    warmup: 400
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.0
+      conf: 0.1
+      align: 0.5
+      guide: 0.5
+      render: 0.0
+      coverage: 0.0
+      reg: 0.0
+      consist: 0.05
+      sky: 0.0
+
+  - name: full
+    steps: 20000
+    lr: 1.0e-4
+    backbone_lr_mult: 0.05
+    warmup: 400
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.25
+      guide: 0.25
+      render: 1.0
+      coverage: 0.15
+      reg: 0.01
+      consist: 0.05
+      # Kept low: on nuScenes this group cost 2.8 dB of rendering (T5).
+      lidar: 0.05
+      lidar_intensity: 0.05
+      sky: 0.0

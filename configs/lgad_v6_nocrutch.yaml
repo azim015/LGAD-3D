@@ -1,0 +1,47 @@
+# V6 -- voxel Gaussians predict colour instead of inheriting it.
+#
+# Lyra 2.0 (SIGGRAPH Asia 2026) warps canonical coordinates rather than RGB
+# into its video model, arguing that a degraded appearance signal "acts as a
+# crutch that bypasses the generative prior rather than informing it".
+#
+# Our voxel branch has the same shape of problem. Each voxel Gaussian takes as
+# its colour base the depth-weighted mean RGB of every observation scattered
+# into it. Where depth is accurate that mean is a clean colour; where it is not
+# -- the far field, which is exactly where our renders smear -- it blends
+# unrelated surfaces, and the decoder can only add a bounded residual on top.
+# This variant removes the base and predicts colour from the fused features.
+_base_: lgad_v4_objects.yaml
+out_dir: exp/lgad_v6_nocrutch
+resume: exp/lgad_v4_objects/last.pth
+render_topk: 512
+ckpt_every: 2000
+
+model:
+  voxel_rgb_base: false
+
+phases:
+  - name: full
+    steps: 5000
+    lr: 7.0e-5
+    backbone_lr_mult: 0.05
+    warmup: 300
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.25
+      guide: 0.25
+      render: 1.0
+      coverage: 0.15
+      reg: 0.01
+      consist: 0.05
+      sky: 0.0
+      lidar_range: 0.5
+      lidar_intensity: 0.2
+      lidar_occupancy: 0.0
+      transparency: 0.0
+      objectness: 0.1
+      obj_embed: 0.05
+      obj_depth: 0.3

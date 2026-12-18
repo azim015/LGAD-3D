@@ -1,0 +1,83 @@
+seed: 0
+out_dir: exp/lgad_base
+workers: 10
+batch_size: 1
+weight_decay: 0.02
+grad_clip: 1.0
+log_every: 25
+ckpt_every: 1000
+render_topk: 512
+resume: null
+
+data:
+  index: cache/index_trainval.pkl
+  height: 224
+  width: 406
+  patch: 14
+  max_pts_per_patch: 8
+  bin_stride: 1
+  n_target_offsets: 1
+  use_sweeps: true
+  max_depth: 80.0
+
+model:
+  backbone: vit_small_patch14_dinov2.lvd142m
+  heads: 6
+  n_attn_layers: 4
+  key_stride: 2
+  eta: 1.0
+  sigma: 8.0
+  app_dim: 64
+  voxel_size: [0.4, 0.4, 0.4]
+  scaffold_dim: 96
+  max_voxels: 90000
+  voxel_g: 4
+  point_stride: 2
+  scale_min_mult: 0.25
+  min_opacity: 0.02
+  grad_checkpoint: true
+  use_teacher: true
+
+phases:
+  - name: teacher
+    steps: 6000
+    lr: 2.0e-4
+    backbone_lr_mult: 0.1
+    warmup: 300
+    lidar_dropout: 0.3
+    loss_weights: {}
+
+  - name: student
+    steps: 8000
+    lr: 2.0e-4
+    backbone_lr_mult: 0.1
+    warmup: 300
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.0
+      conf: 0.1
+      align: 0.5
+      guide: 0.5
+      render: 0.0
+      coverage: 0.0
+      reg: 0.0
+      consist: 0.05
+
+  - name: full
+    steps: 14000
+    lr: 1.0e-4
+    backbone_lr_mult: 0.05
+    warmup: 300
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.25
+      guide: 0.25
+      render: 1.0
+      coverage: 0.05
+      reg: 0.01
+      consist: 0.05
+      lidar: 0.5

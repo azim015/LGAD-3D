@@ -1,0 +1,49 @@
+# V7 -- frequency-matched supervision, after SIG (ICLR 2026).
+#
+# SIG: "supervising Gaussians initialized from low-frequency sparse points
+# with high-frequency images often induces uncontrolled densification and
+# redundant primitives". A feed-forward model cannot densify, but the same
+# mismatch still does harm -- a gradient demanding detail the representation
+# cannot resolve has to go somewhere, and it goes into displacing Gaussians
+# that were already roughly right. That is the far-field smearing we measure,
+# and the scaffold statistics say why: the median voxel is formed from one
+# observation while the near field is seen fifty times.
+#
+# We low-pass both render and target by an amount set by local support, using
+# depth as the measured proxy for observation count. The support map is
+# detached so depth cannot be pushed outward to escape the loss.
+_base_: lgad_v6_nocrutch.yaml
+out_dir: exp/lgad_v7_sig
+resume: exp/lgad_v6_nocrutch/last.pth
+render_topk: 512
+ckpt_every: 2000
+
+phases:
+  - name: full
+    steps: 5000
+    lr: 7.0e-5
+    backbone_lr_mult: 0.05
+    warmup: 300
+    n_render_offset: 2
+    n_render_input: 3
+    loss_weights:
+      measured: 1.0
+      render_depth: 0.5
+      conf: 0.1
+      align: 0.25
+      guide: 0.25
+      render: 1.0
+      coverage: 0.15
+      reg: 0.01
+      consist: 0.05
+      sky: 0.0
+      lidar_range: 0.5
+      lidar_intensity: 0.2
+      lidar_occupancy: 0.0
+      transparency: 0.0
+      objectness: 0.1
+      obj_embed: 0.05
+      obj_depth: 0.3
+      freq_match: 1.0     # blur strength at zero support (0 = off)
+      freq_near: 8.0      # full supervision closer than this
+      freq_far: 60.0      # zero support beyond this
